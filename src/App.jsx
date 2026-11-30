@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { HashRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChevronDown, Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { getAnalyticsConsent, initializeAnalytics, saveAnalyticsConsent } from './analytics/analytics';
 import { analyticsConfig, hasConfiguredAnalytics } from './analytics/analyticsConfig';
@@ -8,11 +8,22 @@ import { products } from './data/products';
 import { articles } from './data/articles';
 import { categories } from './data/categories';
 import { collections } from './data/collections';
+import { getSeoMetadata, getStructuredData, serializeStructuredData, unverifiedCollectionSlugs, unverifiedProductSlugs } from './seo/metadata';
 import './App.css';
 
 const baseUrl = import.meta.env.BASE_URL;
 const imageUrl = (name) => `${baseUrl}images/${name}`;
+const routerBasename = baseUrl === '/' ? '/' : baseUrl.replace(/\/$/, '');
 const AnalyticsPreferencesContext = createContext({ analyticsConsent: null, analyticsConfigured: false, openAnalyticsPreferences: () => {} });
+
+function getArticlePath(article) {
+  const section = article.type === 'review' ? 'reviews' : article.type === 'guide' ? 'guides' : 'articles';
+  return `/${section}/${article.slug}`;
+}
+
+function getProductBrand(brand) {
+  return brand === 'Example Brand' ? 'Brand details being verified' : brand;
+}
 
 function AffiliateButtons({ shopeeUrl, tiktokShopUrl, accessibilityLabels = {}, product, collection, buttonPosition }) {
   const retailers = [
@@ -99,16 +110,13 @@ function ProductImage({ name, image, className = '', loading = 'lazy' }) {
 
 function useReveal() {
   const ref = useRef(null);
-  const [visible, setVisible] = useState(() => (
-    typeof window === 'undefined'
-    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    || !('IntersectionObserver' in window)
-  ));
+  const [visible, setVisible] = useState(true);
   useEffect(() => {
     const node = ref.current;
     if (!node) return undefined;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion || !('IntersectionObserver' in window)) return undefined;
+    setVisible(false);
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         setVisible(true);
@@ -157,8 +165,8 @@ function Header() {
       </form>
       <nav className={`nav-row shell ${menuOpen ? 'open' : ''}`} aria-label="Primary navigation">
         <NavLink to="/" onClick={closeMenu}>Home</NavLink>
-        <NavLink to="/collections" onClick={closeMenu}>Discover</NavLink>
-        <NavLink to="/articles" onClick={closeMenu}>Latest</NavLink>
+        <NavLink to="/collections" onClick={closeMenu}>Collections</NavLink>
+        <NavLink to="/articles" onClick={closeMenu}>Articles</NavLink>
         <NavLink to="/reviews" onClick={closeMenu}>Reviews</NavLink>
         <NavLink to="/guides" onClick={closeMenu}>Buying Guides</NavLink>
         <NavLink to="/discover" onClick={closeMenu}>Categories</NavLink>
@@ -173,9 +181,9 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="shell footer-grid">
-        <div><Link className="brand" to="/"><span className="brand-mark"><ShoppingBag size={14} /></span><span>TechFinds</span></Link><p>Thoughtful technology finds, practical reviews, and buying guides.</p></div>
-        <div><h3>Explore</h3><Link to="/collections">Collections</Link><Link to="/discover">Categories</Link><Link to="/reviews">Reviews</Link><Link to="/articles">Latest</Link><Link to="/guides">Buying Guides</Link></div>
-        <div><h3>TechFinds</h3><Link to="/about">About</Link><Link to="/affiliate-disclosure">Affiliate Disclosure</Link><Link to="/privacy-policy">Privacy Policy</Link></div>
+        <div><Link className="brand" to="/"><span className="brand-mark"><ShoppingBag size={14} /></span><span>TechFinds</span></Link><p>Technology picks and buying information for everyday decisions.</p></div>
+        <div><h3>Explore</h3><Link to="/collections">Collections</Link><Link to="/discover">Categories</Link><Link to="/reviews">Reviews</Link><Link to="/articles">Articles</Link><Link to="/guides">Buying Guides</Link></div>
+        <div><h3>TechFinds</h3><Link to="/about">About</Link><Link to="/editorial-methodology">Editorial Methodology</Link><Link to="/affiliate-disclosure">Affiliate Disclosure</Link><Link to="/privacy-policy">Privacy Policy</Link></div>
       </div>
       <div className="shell footer-bottom"><span>© {year} TechFinds</span><span>Curated technology recommendations.</span></div>
     </footer>
@@ -193,7 +201,7 @@ function ProductCard({ product }) {
           <span className="card-arrow"><ArrowRight size={15} /></span>
         </div>
         <div className="product-card-meta">
-          <p className="eyebrow"><span>{product.brand}</span> · <span>{product.category}</span></p>
+          <p className="eyebrow"><span>{getProductBrand(product.brand)}</span> · <span>{product.category}</span></p>
           <div className="product-name-row"><h3>{product.name}</h3></div>
         </div>
       </Link>
@@ -204,23 +212,25 @@ function ProductCard({ product }) {
 
 function ArticleCard({ article, large = false }) {
   const { ref, revealClass } = useReveal();
+  const articlePath = getArticlePath(article);
   return (
     <article className={`${large ? 'featured-card' : 'article-card'} reveal ${revealClass}`} ref={ref}>
-      <Link className="article-image" to={`/${article.type === 'review' ? 'reviews' : 'guides'}/${article.slug}`}>
+      <Link className="article-image" aria-label={`Read ${article.title}`} to={articlePath}>
         <ProductImage image={article.image} name="" />
       </Link>
       {large ? (
         <div className="featured-card-body">
-          <p className="eyebrow blue">Buying Guide</p>
-          <h2>{article.title}</h2>
+          <p className="eyebrow blue">{article.category}</p>
+          <h2><Link to={articlePath}>{article.title}</Link></h2>
           <p>{article.excerpt}</p>
-          <Link className="read-link" to={`/guides/${article.slug}`}>Read guide <ArrowRight size={15} /></Link>
+          <Link className="read-link" to={articlePath}>Read article <ArrowRight size={15} /></Link>
         </div>
       ) : (
         <div className="article-card-body">
-          <p className="article-date"><span className="category-badge">{article.category}</span><span>{article.date}</span></p>
-          <h3>{article.title}</h3>
+          <p className="article-date"><span className="category-badge">{article.category}</span></p>
+          <h3><Link to={articlePath}>{article.title}</Link></h3>
           <p>{article.excerpt}</p>
+          <p className="verification-label">Content being verified</p>
         </div>
       )}
     </article>
@@ -229,13 +239,15 @@ function ArticleCard({ article, large = false }) {
 
 function CollectionCard({ collection, large = false, compact = false }) {
   const { ref, revealClass } = useReveal();
+  const isUnverified = unverifiedCollectionSlugs.has(collection.slug);
   return (
     <Link ref={ref} className={`collection-card reveal ${revealClass} ${large ? 'large' : ''} ${compact ? 'compact' : ''}`} to={`/collections/${collection.slug}`}>
       <div className="collection-image"><ProductImage image={collection.image} name={collection.title} /></div>
       <div className="collection-card-body">
         <p className="eyebrow blue">{collection.category}</p>
         <h3>{collection.title}</h3>
-        {!compact && <p>{collection.description}</p>}
+        {!compact && <p>{isUnverified ? 'Recommendations for this collection are being verified.' : collection.description}</p>}
+        {isUnverified && <span className="verification-label">Content being verified</span>}
         <span className="collection-arrow" aria-hidden="true"><ArrowRight size={14} /></span>
       </div>
     </Link>
@@ -246,7 +258,6 @@ function Home() {
   const featuredReveal = useReveal();
   const picksReveal = useReveal();
   const recommendationsReveal = useReveal();
-  useEffect(() => setPageMeta('TechFinds | Technology and Gadget Recommendations', 'Discover curated gadgets, product reviews, and buying guides.'), []);
   const featured = collections.filter((item) => item.featured);
   const editorsPicks = collections.filter((item) => !item.featured).slice(0, 5);
   return (
@@ -270,7 +281,7 @@ function Home() {
           <div className="collection-row">{editorsPicks.map((collection) => <CollectionCard collection={collection} key={collection.slug} compact />)}</div>
         </section>
         <section className={`recommendation-section shell reveal ${recommendationsReveal.revealClass}`} ref={recommendationsReveal.ref}>
-          <div className="section-heading"><div><p className="eyebrow blue">Curated for your setup</p><h2>Latest Technology Recommendations</h2></div></div>
+          <div className="section-heading"><div><p className="eyebrow blue">Browse by use</p><h2>More ways to explore</h2></div></div>
           <div className="recommendation-grid">{collections.slice(3, 7).map((collection) => <CollectionCard collection={collection} key={collection.slug} compact />)}</div>
         </section>
       </main>
@@ -305,18 +316,17 @@ function DiscoverySection() {
         <label className="sort-select">Sort by: <select value={sort} onChange={(e) => setSort(e.target.value)}><option>Featured</option><option>Newest</option><option>Price: Low to High</option><option>Price: High to Low</option><option>Name: A–Z</option></select><ChevronDown size={14} /></label>
       </div>
       {visible.length ? <div className="product-grid">{visible.map((product) => <ProductCard product={product} key={product.slug} />)}</div> : <div className="empty-state"><Search size={30} /><h3>No matching products</h3><p>Try another search or category.</p><button className="button secondary" onClick={() => setCategory('All')}>Clear filters</button></div>}
+      <p className="affiliate-note">TechFinds may earn a commission through qualifying purchases. <Link to="/affiliate-disclosure">Read the affiliate disclosure</Link>.</p>
     </section>
   );
 }
 
 function Discover() {
-  useEffect(() => setPageMeta('Discover Products | TechFinds', 'Browse technology products and gadget categories.'), []);
   return <main><DiscoverySection /></main>;
 }
 
 function CollectionsPage() {
   const [category, setCategory] = useState('All');
-  useEffect(() => setPageMeta('Product Collections | TechFinds', 'Explore curated technology product collections.'), []);
   const collectionCategories = ['All', ...new Set(collections.map((item) => item.category))];
   const visible = category === 'All' ? collections : collections.filter((item) => item.category === category);
   return (
@@ -351,16 +361,13 @@ function CollectionDetail() {
   const lastViewedProduct = useRef('');
 
   useEffect(() => {
-    if (collection) setPageMeta(`${collection.title} | TechFinds`, collection.description);
-  }, [collection]);
-  useEffect(() => {
-    if (analyticsConsent !== 'granted' || !collection || lastViewedCollection.current === collection.slug) return;
+    if (analyticsConsent !== 'granted' || !collection || unverifiedCollectionSlugs.has(collection.slug) || lastViewedCollection.current === collection.slug) return;
     lastViewedCollection.current = collection.slug;
     trackCollectionView(collection);
   }, [collection, analyticsConsent]);
   useEffect(() => {
     const viewKey = product && collection ? `${collection.slug}:${product.slug}` : '';
-    if (analyticsConsent !== 'granted' || !viewKey || lastViewedProduct.current === viewKey) return;
+    if (analyticsConsent !== 'granted' || !collection || unverifiedCollectionSlugs.has(collection.slug) || !viewKey || lastViewedProduct.current === viewKey) return;
     lastViewedProduct.current = viewKey;
     trackProductView({ product, collection });
   }, [product, collection, analyticsConsent]);
@@ -377,6 +384,18 @@ function CollectionDetail() {
   }, [activeIndex, collectionProducts]);
 
   if (!collection) return <NotFound />;
+  if (unverifiedCollectionSlugs.has(collection.slug)) {
+    return (
+      <main className="collection-detail shell">
+        <Link className="back-link" to="/collections"><ArrowLeft size={16} /> Back to collections</Link>
+        <header className="collection-header"><p className="eyebrow blue">{collection.category}</p><h1>{collection.title}</h1></header>
+        <section className="verification-notice" role="status">
+          <h2>Recommendations are being verified</h2>
+          <p>We are checking that the products and supporting information match this collection before publishing recommendations.</p>
+        </section>
+      </main>
+    );
+  }
   if (!product) return <NotFound />;
   const previous = (navigationMethod = 'previous_button') => {
     const index = (activeIndex - 1 + collectionProducts.length) % collectionProducts.length;
@@ -407,6 +426,15 @@ function CollectionDetail() {
       previous();
     }
   };
+  const relatedCollections = collections
+    .filter((item) => item.slug !== collection.slug && !unverifiedCollectionSlugs.has(item.slug))
+    .map((item) => ({
+      item,
+      sharedProducts: item.productSlugs.filter((productSlug) => collection.productSlugs.includes(productSlug)).length,
+    }))
+    .filter(({ sharedProducts }) => sharedProducts > 0)
+    .sort((a, b) => b.sharedProducts - a.sharedProducts)
+    .slice(0, 4);
 
   return (
     <main className="collection-detail shell">
@@ -421,23 +449,23 @@ function CollectionDetail() {
         </div>
         <aside className="carousel-details">
           <div className="carousel-details-content" key={product.slug}>
-            <p className="eyebrow">{product.brand}</p>
+            <p className="eyebrow">{getProductBrand(product.brand)}</p>
             <h2>{product.name}</h2>
             <p className="carousel-description">{product.description}</p>
             <dl className="carousel-specs">{Object.entries(product.specifications).slice(0, 4).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
             {product.specifications.Use && <p className="best-use"><strong>Best for:</strong> {product.specifications.Use}</p>}
             {product.pros?.length > 0 && <div className="key-advantages"><strong>Key advantages</strong><ul>{product.pros.slice(0, 3).map((advantage) => <li key={advantage}>{advantage}</li>)}</ul></div>}
             <ProductAffiliateButtons product={product} collection={collection} buttonPosition="product_carousel" />
+            <p className="affiliate-note">TechFinds may earn a commission through qualifying purchases. <Link to="/affiliate-disclosure">Affiliate disclosure</Link>.</p>
           </div>
         </aside>
       </div>
-      <section className="related-section"><div className="section-heading"><h2>More curated collections</h2><Link className="text-link" to="/collections">Explore all <ArrowRight size={15} /></Link></div><div className="recommendation-grid">{collections.filter((item) => item.slug !== collection.slug).slice(0, 4).map((item) => <CollectionCard collection={item} compact key={item.slug} />)}</div></section>
+      {relatedCollections.length > 0 && <section className="related-section"><div className="section-heading"><h2>Related collections</h2><Link className="text-link" to="/collections">Explore all <ArrowRight size={15} /></Link></div><div className="recommendation-grid">{relatedCollections.map(({ item }) => <CollectionCard collection={item} compact key={item.slug} />)}</div></section>}
     </main>
   );
 }
 
 function ProductsPage() {
-  useEffect(() => setPageMeta('Products | TechFinds', 'Explore the TechFinds product catalog.'), []);
   return <main><section className="page-hero shell"><p className="eyebrow blue">Product catalog</p><h1>Products</h1></section><DiscoverySection /></main>;
 }
 
@@ -446,20 +474,31 @@ function ProductDetail() {
   const { analyticsConsent } = useContext(AnalyticsPreferencesContext);
   const product = products.find((item) => item.slug === slug);
   const lastViewedProduct = useRef('');
-  useEffect(() => { if (product) setPageMeta(`${product.brand} ${product.name} | TechFinds`, product.description); }, [product]);
   useEffect(() => {
-    if (analyticsConsent !== 'granted' || !product || lastViewedProduct.current === product.slug) return;
+    if (analyticsConsent !== 'granted' || !product || unverifiedProductSlugs.has(product.slug) || lastViewedProduct.current === product.slug) return;
     lastViewedProduct.current = product.slug;
     trackProductView({ product });
   }, [product, analyticsConsent]);
   if (!product) return <NotFound />;
+  if (unverifiedProductSlugs.has(product.slug)) {
+    return (
+      <main className="detail-page shell">
+        <Link className="back-link" to="/products"><ArrowLeft size={16} /> Back to products</Link>
+        <section className="verification-notice" role="status">
+          <h1>{product.name}</h1>
+          <h2>Product details are being verified</h2>
+          <p>Brand and product information will be shown after the listing has been checked.</p>
+        </section>
+      </main>
+    );
+  }
   const related = products.filter((item) => item.slug !== product.slug && (item.category === product.category || item.category === 'Accessories')).slice(0, 3);
   return (
     <main className="detail-page shell">
       <Link className="back-link" to="/products"><ArrowLeft size={16} /> Back to products</Link>
       <div className="product-detail-layout">
         <div className="detail-image"><ProductImage image={product.image} name={product.name} loading="eager" /></div>
-        <div className="detail-info"><p className="eyebrow">{product.brand} · {product.category}</p><h1>{product.name}</h1><p className="detail-description">{product.description}</p>
+        <div className="detail-info"><p className="eyebrow">{getProductBrand(product.brand)} · {product.category}</p><h1>{product.name}</h1><p className="detail-description">{product.description}</p>
           {product.specifications.Use && <p className="best-use"><strong>Best for:</strong> {product.specifications.Use}</p>}
           {product.pros?.length > 0 && <div className="key-advantages"><strong>Key advantages</strong><ul>{product.pros.slice(0, 3).map((advantage) => <li key={advantage}>{advantage}</li>)}</ul></div>}
         </div>
@@ -470,6 +509,7 @@ function ProductDetail() {
       </div>
       <div className="pros-grid"><section><h2>Potential strengths</h2><ul>{product.pros.map((item) => <li key={item}>{item}</li>)}</ul></section><section><h2>Considerations</h2><ul>{product.considerations.map((item) => <li key={item}>{item}</li>)}</ul></section></div>
       <ProductAffiliateButtons product={product} buttonPosition="product_detail" />
+      <p className="affiliate-note">TechFinds may earn a commission through qualifying purchases. <Link to="/affiliate-disclosure">Read the affiliate disclosure</Link>.</p>
       <section className="related-section"><div className="section-heading"><h2>Related products</h2></div><div className="product-grid">{related.map((item) => <ProductCard product={item} key={item.slug} />)}</div></section>
     </main>
   );
@@ -479,22 +519,22 @@ function ContentListing({ type }) {
   const isReview = type === 'review';
   const isGuide = type === 'guide';
   const title = isReview ? 'Product Reviews' : isGuide ? 'Buying Guides' : 'Articles';
-  useEffect(() => setPageMeta(`${title} | TechFinds`, `Browse TechFinds ${title.toLowerCase()}.`), [title, isReview]);
   const list = isReview ? articles.filter((a) => a.type === 'review') : isGuide ? articles.filter((a) => a.type === 'guide') : articles;
-  return <main><section className="page-hero shell"><p className="eyebrow blue">{title}</p><h1>{title}</h1><p>{isReview ? 'Editorial perspectives to help you evaluate products.' : isGuide ? 'Practical checklists and recommendations for common buying decisions.' : 'Reviews, guides, and technology insights.'}</p></section><section className="listing-grid shell">{list.map((article) => <ArticleCard article={article} key={article.slug} />)}</section></main>;
+  return <main><section className="page-hero shell"><p className="eyebrow blue">{title}</p><h1>{title}</h1><p>{isReview ? 'Review content is being checked against product information and sources.' : isGuide ? 'Buying guides are being prepared with verified product details and useful selection advice.' : 'Articles are being reviewed before publication.'}</p></section><section className="listing-grid shell">{list.map((article) => <ArticleCard article={article} key={article.slug} />)}</section></main>;
 }
 
 function ArticleDetail() {
   const { slug } = useParams();
   const article = articles.find((item) => item.slug === slug);
-  useEffect(() => { if (article) setPageMeta(`${article.title} | TechFinds`, article.excerpt); }, [article]);
   if (!article) return <NotFound />;
-  const related = articles.filter((item) => item.slug !== article.slug).slice(0, 3);
+  const related = articles.filter((item) => item.slug !== article.slug && item.category === article.category).slice(0, 3);
   return (
     <main className="article-detail shell">
-      <div className="article-header"><p className="eyebrow blue">{article.category}</p><h1>{article.title}</h1><p className="article-byline">Published {article.date} · TechFinds Editorial</p></div>
-      <div className="article-hero-image"><ProductImage image={article.image} name={article.title} loading="eager" /></div>
-      <div className="article-layout"><aside><h2>On this page</h2><a href="#overview">Overview</a><a href="#considerations">What to consider</a><a href="#recommendations">Product recommendations</a></aside><article className="article-body"><p className="intro">{article.excerpt}</p><section id="overview"><h2>Overview</h2><p>This demonstration article outlines practical considerations for people comparing this kind of product. Information is intended as general guidance, not a claim that the product has been personally tested by TechFinds.</p></section><section id="considerations"><h2>What to consider</h2><p>Compare the intended use, essential specifications, and compatibility with devices you already own. Product availability and compatible options can change.</p></section><section id="recommendations"><h2>Product recommendations</h2><p>For a curated starting point, compare these related picks:</p><div className="article-product-list">{products.slice(0, 3).map((product) => <div className="article-product-item" key={product.slug}><Link className="article-product-link" to={`/products/${product.slug}`}><ProductImage image={product.image} name="" /><span><strong>{product.brand} {product.name}</strong></span><ArrowRight size={16} /></Link><ProductAffiliateButtons product={product} buttonPosition="article_recommendation" /></div>)}</div></section><p className="disclosure-inline"><strong>Affiliate disclosure:</strong> TechFinds may earn a commission through qualifying purchases. This article does not provide an endorsed testing result.</p></article></div>
+      <div className="article-header"><p className="eyebrow blue">{article.category}</p><h1>{article.title}</h1></div>
+      <section className="verification-notice" role="status">
+        <h2>Article content is being verified</h2>
+        <p>This draft will be published after its recommendations, product details, and supporting sources have been reviewed. TechFinds does not claim hands-on testing.</p>
+      </section>
       <section className="related-section"><div className="section-heading"><h2>Related articles</h2></div><div className="listing-grid compact">{related.map((item) => <ArticleCard article={item} key={item.slug} />)}</div></section>
     </main>
   );
@@ -503,17 +543,18 @@ function ArticleDetail() {
 function InfoPage({ type }) {
   const { analyticsConfigured, openAnalyticsPreferences } = useContext(AnalyticsPreferencesContext);
   const pages = {
-    about: ['About TechFinds', 'A curated guide to useful technology', 'TechFinds is a demonstration technology publication focused on clear product discovery, approachable buying guides, and transparent editorial content.'],
-    'affiliate-disclosure': ['Affiliate Disclosure', 'How affiliate links may work', 'TechFinds may earn commissions when visitors make qualifying purchases through approved affiliate links. Affiliate partnerships do not mean that a product has been tested or guaranteed by TechFinds.'],
+    about: ['About TechFinds', 'Technology for everyday decisions', 'TechFinds brings together product information and buying guidance for technology used in study, work, and everyday life. Product pages summarize the information currently available for each item; they do not imply hands-on testing. Check retailer listings for current product options and availability.'],
+    'editorial-methodology': ['Editorial Methodology', 'How recommendations are selected', 'TechFinds is documenting its recommendation criteria and source-review process. This page will be updated when the editorial process is confirmed. Product listings are not claims of hands-on testing.'],
+    'affiliate-disclosure': ['Affiliate Disclosure', 'How affiliate links work', 'TechFinds may earn a commission when you purchase through qualifying affiliate links. This does not constitute a product endorsement or guarantee current price or availability. Retailer listings provide the latest purchase details.'],
     'privacy-policy': ['Privacy Policy', 'Analytics and privacy', 'TechFinds is a static website and does not operate a visitor database. If the owner configures Google Analytics 4 or Cloudflare Web Analytics, those optional services are loaded only after you opt in. Google Analytics may use cookies or similar storage after consent. When enabled, Google Analytics records page views and product, collection, search, carousel, and active affiliate-button interactions; Cloudflare provides the page and real-user performance reports it supports. TechFinds custom event values do not include search text, affiliate destination URLs, or tracking parameters. Your choice is saved in this browser so it can be remembered. Google, Cloudflare, and external retailers process data under their own privacy policies. Uptime monitoring and deployment reports are account-protected owner dashboards and are not embedded on this public site. Review the applicable provider notices and local privacy requirements before enabling analytics.'],
   };
   const [title, heading, copy] = pages[type];
-  useEffect(() => setPageMeta(`${title} | TechFinds`, heading), [title, heading]);
   return (
     <main className="info-page shell">
       <p className="eyebrow blue">{title}</p>
       <h1>{heading}</h1>
       <p>{copy}</p>
+      {type === 'editorial-methodology' && <p className="verification-label">Editorial details being verified</p>}
       {type === 'privacy-policy' && analyticsConfigured && (
         <button className="button secondary analytics-preferences-button" type="button" onClick={openAnalyticsPreferences}>
           Manage analytics preferences
@@ -524,15 +565,59 @@ function InfoPage({ type }) {
 }
 
 function NotFound() {
-  useEffect(() => setPageMeta('Page Not Found | TechFinds', 'The page could not be found.'), []);
   return <main className="info-page shell"><p className="eyebrow blue">404</p><h1>Page not found</h1><p>The link may be outdated or the page may have moved.</p><Link className="button primary" to="/">Return home</Link></main>;
 }
 
-function setPageMeta(title, description) {
-  document.title = title;
-  let meta = document.querySelector('meta[name="description"]');
-  if (!meta) { meta = document.createElement('meta'); meta.name = 'description'; document.head.appendChild(meta); }
-  meta.content = description;
+function setMetaTag(selector, attribute, value, attributeValue) {
+  let element = document.head.querySelector(selector);
+  if (!value) {
+    element?.remove();
+    return;
+  }
+  if (!element) {
+    element = document.createElement('meta');
+    element.setAttribute(attribute, attributeValue);
+    document.head.appendChild(element);
+  }
+  element.content = value;
+}
+
+function applyPageMetadata(metadata) {
+  document.title = metadata.title;
+  setMetaTag('meta[name="description"]', 'name', metadata.description, 'description');
+  setMetaTag('meta[name="robots"]', 'name', metadata.robots, 'robots');
+  setMetaTag('meta[property="og:type"]', 'property', 'website', 'og:type');
+  setMetaTag('meta[property="og:site_name"]', 'property', 'TechFinds', 'og:site_name');
+  setMetaTag('meta[property="og:title"]', 'property', metadata.title, 'og:title');
+  setMetaTag('meta[property="og:description"]', 'property', metadata.description, 'og:description');
+  setMetaTag('meta[property="og:url"]', 'property', metadata.canonicalUrl, 'og:url');
+  setMetaTag('meta[property="og:image"]', 'property', metadata.openGraphImage, 'og:image');
+  setMetaTag('meta[name="twitter:card"]', 'name', 'summary_large_image', 'twitter:card');
+  setMetaTag('meta[name="twitter:title"]', 'name', metadata.title, 'twitter:title');
+  setMetaTag('meta[name="twitter:description"]', 'name', metadata.description, 'twitter:description');
+  setMetaTag('meta[name="twitter:image"]', 'name', metadata.openGraphImage, 'twitter:image');
+
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (metadata.canonicalUrl) {
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = metadata.canonicalUrl;
+  } else {
+    canonical?.remove();
+  }
+}
+
+function SEOHead() {
+  const location = useLocation();
+  const metadata = getSeoMetadata(location.pathname, location.search);
+  const structuredData = getStructuredData(metadata, location.pathname);
+  useEffect(() => applyPageMetadata(metadata), [location.pathname, location.search]);
+  return structuredData ? (
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(structuredData) }} />
+  ) : null;
 }
 
 function AnalyticsConsentPanel({ onChoice, onClose, canClose, providers }) {
@@ -559,6 +644,7 @@ function AppShell() {
   const location = useLocation();
   const [analyticsConsent, setAnalyticsConsentState] = useState(getAnalyticsConsent);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [hasHydrated, setHasHydrated] = useState(false);
   const lastTrackedPage = useRef('');
   const analyticsConfigured = hasConfiguredAnalytics;
   const analyticsProviders = [
@@ -567,6 +653,7 @@ function AppShell() {
   ].filter(Boolean);
   const pageKey = `${location.pathname}${location.search}`;
 
+  useEffect(() => setHasHydrated(true), []);
   useEffect(() => {
     if (analyticsConsent === 'granted') initializeAnalytics();
   }, [analyticsConsent]);
@@ -593,6 +680,7 @@ function AppShell() {
 
   return (
     <AnalyticsPreferencesContext.Provider value={analyticsPreferences}>
+      <SEOHead />
       <ScrollToTop />
       <Header />
       <Routes>
@@ -609,12 +697,13 @@ function AppShell() {
         <Route path="/guides" element={<ContentListing type="guide" />} />
         <Route path="/guides/:slug" element={<ArticleDetail />} />
         <Route path="/about" element={<InfoPage type="about" />} />
+        <Route path="/editorial-methodology" element={<InfoPage type="editorial-methodology" />} />
         <Route path="/affiliate-disclosure" element={<InfoPage type="affiliate-disclosure" />} />
         <Route path="/privacy-policy" element={<InfoPage type="privacy-policy" />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
-      {analyticsConfigured && (analyticsConsent === null || preferencesOpen) && (
+      {hasHydrated && analyticsConfigured && (analyticsConsent === null || preferencesOpen) && (
         <AnalyticsConsentPanel
           onChoice={chooseAnalyticsConsent}
           onClose={() => setPreferencesOpen(false)}
@@ -626,12 +715,12 @@ function AppShell() {
   );
 }
 
-function App() {
-  return (
-    <HashRouter>
-      <AppShell />
-    </HashRouter>
-  );
+function App({ staticPath } = {}) {
+  const initialEntry = routerBasename === '/' ? staticPath : `${routerBasename}${staticPath === '/' ? '/' : staticPath || '/'}`;
+  if (staticPath) {
+    return <MemoryRouter basename={routerBasename} initialEntries={[initialEntry]}><AppShell /></MemoryRouter>;
+  }
+  return <BrowserRouter basename={routerBasename}><AppShell /></BrowserRouter>;
 }
 
 export default App;

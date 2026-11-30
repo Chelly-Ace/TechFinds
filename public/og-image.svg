@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">TechFinds</title>
+  <desc id="description">Thoughtful technology recommendations for everyday life.</desc>
+  <rect width="1200" height="630" fill="#fafafa"/>
+  <rect x="76" y="76" width="1048" height="478" rx="28" fill="#fff" stroke="#e8e8e8" stroke-width="2"/>
+  <circle cx="158" cy="170" r="31" fill="#f7faff" stroke="#a8c3ff" stroke-width="3"/>
+  <path d="M143 158h30l-3 25h-24zM149 158a9 9 0 0 1 18 0" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="210" y="181" fill="#171717" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="700">TechFinds</text>
+  <text x="120" y="330" fill="#171717" font-family="Arial, Helvetica, sans-serif" font-size="66" font-weight="600" letter-spacing="-2">Find the tech worth having.</text>
+  <text x="123" y="391" fill="#737373" font-family="Arial, Helvetica, sans-serif" font-size="27">Thoughtful technology recommendations for everyday life.</text>
+  <rect x="123" y="448" width="96" height="5" rx="2.5" fill="#2563eb"/>
+</svg>

@@ -9,6 +9,11 @@ export function getAnalyticsConsent() {
   if (consentRead) return cachedConsent;
   consentRead = true;
 
+  if (typeof window === 'undefined') {
+    cachedConsent = null;
+    return cachedConsent;
+  }
+
   try {
     const storedConsent = window.localStorage.getItem(consentStorageKey);
     cachedConsent = storedConsent === 'granted' || storedConsent === 'denied' ? storedConsent : null;
@@ -97,13 +102,9 @@ export function initializeAnalytics() {
 
 export function getAnalyticsPageContext() {
   const url = new URL(window.location.href);
-  const hashPath = window.location.hash.slice(1).split('?')[0];
-  const routePath = hashPath.startsWith('/') ? `#${hashPath}` : '';
-  const pagePath = `${url.pathname}${routePath}`;
-
   return {
-    page_path: pagePath,
-    page_location: `${url.origin}${pagePath}`,
+    page_path: url.pathname,
+    page_location: `${url.origin}${url.pathname}`,
   };
 }
 
