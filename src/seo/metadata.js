@@ -37,7 +37,7 @@ export const unverifiedCollectionSlugs = new Set([
 ]);
 
 export const unverifiedProductSlugs = new Set(
-  products.filter((product) => product.brand === 'Example Brand').map((product) => product.slug),
+  products.filter((product) => product.verificationStatus === 'unverified').map((product) => product.slug),
 );
 
 function normalizePath(pathname) {

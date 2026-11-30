@@ -20,9 +20,9 @@ The static output, including prerendered route pages, is written to `dist/`.
 
 ## GitHub Pages
 
-The Vite base path defaults to `/techfinds/`. The build prerenders path-based pages so collections and product pages work when opened directly or refreshed on GitHub Pages. Existing hash URLs are redirected to their path-based equivalents. For a root user site or a different repository name, set `VITE_BASE_PATH`.
+The Vite base path defaults to `/TechFinds/`, matching this repository's GitHub Pages project path. The build prerenders path-based pages so collections and product pages work when opened directly or refreshed on GitHub Pages. Existing hash URLs are redirected to their path-based equivalents. For a root user site or a different repository name, set `VITE_BASE_PATH`.
 
-Pushes to `main` use the included GitHub Actions workflow to build and deploy `dist/`. The workflow derives the default canonical site URL from the repository owner. Set the Actions variable `VITE_SITE_URL` if the site uses a custom domain or a different base path. The build generates the sitemap and robots sitemap directive only when that canonical URL is configured.
+Pushes to `master` use the included GitHub Actions workflow to build and deploy `dist/`. The workflow derives the default project URL and base path from the repository owner and name. Enable GitHub Pages with **Settings → Pages → Build and deployment → GitHub Actions**. Set the Actions variable `VITE_SITE_URL` if the site uses a custom domain or a different base path. The build generates the sitemap and robots sitemap directive only when that canonical URL is configured.
 
 ## Update product data
 

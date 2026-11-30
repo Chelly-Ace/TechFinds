@@ -25,6 +25,11 @@ function getProductBrand(brand) {
   return brand === 'Example Brand' ? 'Brand details being verified' : brand;
 }
 
+function ProductVerificationLabel({ product }) {
+  if (product.verificationStatus !== 'unverified') return null;
+  return <p className="verification-label" role="status">Placeholder details: brand, features, and specifications are not yet verified.</p>;
+}
+
 function AffiliateButtons({ shopeeUrl, tiktokShopUrl, accessibilityLabels = {}, product, collection, buttonPosition }) {
   const retailers = [
     { key: 'shopee', name: 'Shopee', label: 'View on Shopee', url: shopeeUrl },
@@ -205,6 +210,7 @@ function ProductCard({ product }) {
           <div className="product-name-row"><h3>{product.name}</h3></div>
         </div>
       </Link>
+      <ProductVerificationLabel product={product} />
       <ProductAffiliateButtons product={product} buttonPosition="product_card" />
     </article>
   );
@@ -384,28 +390,22 @@ function CollectionDetail() {
   }, [activeIndex, collectionProducts]);
 
   if (!collection) return <NotFound />;
-  if (unverifiedCollectionSlugs.has(collection.slug)) {
-    return (
-      <main className="collection-detail shell">
-        <Link className="back-link" to="/collections"><ArrowLeft size={16} /> Back to collections</Link>
-        <header className="collection-header"><p className="eyebrow blue">{collection.category}</p><h1>{collection.title}</h1></header>
-        <section className="verification-notice" role="status">
-          <h2>Recommendations are being verified</h2>
-          <p>We are checking that the products and supporting information match this collection before publishing recommendations.</p>
-        </section>
-      </main>
-    );
-  }
   if (!product) return <NotFound />;
+  const collectionIsUnverified = unverifiedCollectionSlugs.has(collection.slug);
+  const recordCarouselNavigation = (selectedProduct, navigationMethod) => {
+    if (!collectionIsUnverified) {
+      trackCarouselNavigation({ product: selectedProduct, collection, navigationMethod });
+    }
+  };
   const previous = (navigationMethod = 'previous_button') => {
     const index = (activeIndex - 1 + collectionProducts.length) % collectionProducts.length;
     setActiveIndex(index);
-    trackCarouselNavigation({ product: collectionProducts[index], collection, navigationMethod });
+    recordCarouselNavigation(collectionProducts[index], navigationMethod);
   };
   const next = (navigationMethod = 'next_button') => {
     const index = (activeIndex + 1) % collectionProducts.length;
     setActiveIndex(index);
-    trackCarouselNavigation({ product: collectionProducts[index], collection, navigationMethod });
+    recordCarouselNavigation(collectionProducts[index], navigationMethod);
   };
   const onTouchEnd = (event) => {
     if (touchStart === null) return;
@@ -440,17 +440,24 @@ function CollectionDetail() {
     <main className="collection-detail shell">
       <Link className="back-link" to="/collections"><ArrowLeft size={16} /> Back to collections</Link>
       <header className="collection-header"><p className="eyebrow blue">{collection.category}</p><h1>{collection.title}</h1><p>{collection.description}</p></header>
+      {collectionIsUnverified && (
+        <section className="verification-notice" role="status">
+          <h2>Unverified collection placeholder</h2>
+          <p>The collection topic and its product matches are not verified yet. The products below are placeholders while this collection is being reviewed.</p>
+        </section>
+      )}
       <div className="collection-carousel">
         <div className="carousel-image-panel" tabIndex={0} aria-label="Product image carousel" onKeyDown={onCarouselKeyDown} onTouchStart={(event) => setTouchStart(event.touches[0].clientX)} onTouchEnd={onTouchEnd}>
           <button className="carousel-arrow previous" type="button" onClick={() => previous('previous_button')} aria-label="Previous product"><ArrowLeft size={18} /></button>
           <ProductImage image={product.image} name={product.name} key={product.slug} loading="eager" />
           <button className="carousel-arrow next" type="button" onClick={() => next('next_button')} aria-label="Next product"><ArrowRight size={18} /></button>
-          <div className="carousel-indicators" aria-label="Product slides">{collectionProducts.map((item, index) => <button type="button" className={index === activeIndex ? 'active' : ''} onClick={() => { if (index !== activeIndex) { setActiveIndex(index); trackCarouselNavigation({ product: item, collection, navigationMethod: 'indicator' }); } }} aria-label={`Show ${item.name}`} aria-current={index === activeIndex ? 'true' : undefined} key={item.slug} />)}</div>
+          <div className="carousel-indicators" aria-label="Product slides">{collectionProducts.map((item, index) => <button type="button" className={index === activeIndex ? 'active' : ''} onClick={() => { if (index !== activeIndex) { setActiveIndex(index); recordCarouselNavigation(item, 'indicator'); } }} aria-label={`Show ${item.name}`} aria-current={index === activeIndex ? 'true' : undefined} key={item.slug} />)}</div>
         </div>
         <aside className="carousel-details">
           <div className="carousel-details-content" key={product.slug}>
             <p className="eyebrow">{getProductBrand(product.brand)}</p>
             <h2>{product.name}</h2>
+            <ProductVerificationLabel product={product} />
             <p className="carousel-description">{product.description}</p>
             <dl className="carousel-specs">{Object.entries(product.specifications).slice(0, 4).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
             {product.specifications.Use && <p className="best-use"><strong>Best for:</strong> {product.specifications.Use}</p>}
@@ -480,25 +487,13 @@ function ProductDetail() {
     trackProductView({ product });
   }, [product, analyticsConsent]);
   if (!product) return <NotFound />;
-  if (unverifiedProductSlugs.has(product.slug)) {
-    return (
-      <main className="detail-page shell">
-        <Link className="back-link" to="/products"><ArrowLeft size={16} /> Back to products</Link>
-        <section className="verification-notice" role="status">
-          <h1>{product.name}</h1>
-          <h2>Product details are being verified</h2>
-          <p>Brand and product information will be shown after the listing has been checked.</p>
-        </section>
-      </main>
-    );
-  }
   const related = products.filter((item) => item.slug !== product.slug && (item.category === product.category || item.category === 'Accessories')).slice(0, 3);
   return (
     <main className="detail-page shell">
       <Link className="back-link" to="/products"><ArrowLeft size={16} /> Back to products</Link>
       <div className="product-detail-layout">
         <div className="detail-image"><ProductImage image={product.image} name={product.name} loading="eager" /></div>
-        <div className="detail-info"><p className="eyebrow">{getProductBrand(product.brand)} · {product.category}</p><h1>{product.name}</h1><p className="detail-description">{product.description}</p>
+        <div className="detail-info"><p className="eyebrow">{getProductBrand(product.brand)} · {product.category}</p><h1>{product.name}</h1><ProductVerificationLabel product={product} /><p className="detail-description">{product.description}</p>
           {product.specifications.Use && <p className="best-use"><strong>Best for:</strong> {product.specifications.Use}</p>}
           {product.pros?.length > 0 && <div className="key-advantages"><strong>Key advantages</strong><ul>{product.pros.slice(0, 3).map((advantage) => <li key={advantage}>{advantage}</li>)}</ul></div>}
         </div>

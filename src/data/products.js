@@ -115,6 +115,7 @@ export const products = [
     slug: 'mechanical-keyboard',
     name: 'Mechanical Keyboard',
     brand: 'Example Brand',
+    verificationStatus: 'unverified',
     category: 'Computers',
     subcategory: 'Computer Accessories',
     price: 2499,
