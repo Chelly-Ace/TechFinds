@@ -1,0 +1,8 @@
+export const articles = [
+  { slug: 'best-budget-mechanical-keyboards', title: 'Best Budget Mechanical Keyboards in the Philippines', category: 'Buying Guides', date: 'Nov 24, 2026', image: 'keyboard.svg', excerpt: 'A practical guide to compact keyboards for work, study, and everyday gaming.', type: 'guide', featured: true },
+  { slug: 'google-nest-hub-review', title: 'Google Nest Hub review: a smart display for your home', category: 'Smart Home', date: 'Oct 28, 2026', image: 'nest-hub.svg', excerpt: 'What to consider about a compact smart display for everyday information and home controls.', type: 'review' },
+  { slug: 'apple-airpods-pro-2-review', title: 'AirPods Pro 2 review: the everyday earbuds to consider', category: 'Wearables', date: 'Oct 18, 2026', image: 'airpods.svg', excerpt: 'A closer look at comfort, noise cancellation, and compatible features.', type: 'review' },
+  { slug: 'nintendo-switch-oled-review', title: 'Nintendo Switch OLED review: portable gaming experience', category: 'Gaming', date: 'Oct 12, 2026', image: 'switch.svg', excerpt: 'How the OLED model fits portable, tabletop, and living-room gaming setups.', type: 'review' },
+  { slug: 'best-wireless-earbuds', title: 'Best Wireless Earbuds for Everyday Use', category: 'Buying Guides', date: 'Nov 12, 2026', image: 'airpods.svg', excerpt: 'Compare form, battery, noise control, and comfort before choosing earbuds.', type: 'guide' },
+  { slug: 'computer-accessories-students', title: 'Best Computer Accessories for Students', category: 'Buying Guides', date: 'Nov 8, 2026', image: 'keyboard.svg', excerpt: 'Useful desk essentials for studying, writing, and remote classes.', type: 'guide' },
+];
